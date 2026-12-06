@@ -13,6 +13,7 @@ replacement for it.
 | Git repo | https://github.com/chaseoriginal/radarr-standard-extended-swarm |
 | Compose file | `docker-compose.yml` |
 | Auto-update poll | every 900s |
+| External URL | https://radarr-sp.echoinggreen.net (Nginx Proxy Manager vhost 103, cert from Let's Encrypt DNS-01) |
 
 ## Why a second instance
 
@@ -36,6 +37,32 @@ Custom formats `Edition - Extended`, `Edition - Director's Cut`,
 profile's minimum custom format score is 9000, so only releases whose title
 carries an edition marker are eligible. The primary instance keeps its own
 profile unchanged, so the two instances never fetch the same release.
+
+## Reverse proxy and DNS
+
+The instance is published at `https://radarr-sp.echoinggreen.net`.
+
+- Nginx Proxy Manager (local edge `10.77.110.10`, container `local-npm`)
+  proxies the name to `10.77.110.60:7880` over plain HTTP. The proxy host row
+  carries the shared "Private Site Access" access list (id 1), the same as the
+  other Radarr vhosts.
+- The certificate is a Let's Encrypt cert issued with a Route 53 DNS-01
+  challenge; a new hostname needs its own certificate id.
+- DNS is split-horizon and both authorities must carry the name:
+  - Route 53 (public): `CNAME radarr-sp.echoinggreen.net -> lproxy.echoinggreen.net`
+  - AD DNS (internal, zone `echoinggreen.net`): the same CNAME
+- After creating the AD record, flush the Pi-hole resolvers
+  (`pihole reloaddns`) or they keep serving the cached NXDOMAIN for the
+  zone's negative TTL.
+
+Verify from a client VLAN that can reach the proxy (`10.77.110.0/24`, or
+`10.77.100.0/24`); `10.77.101.x` and `10.77.104.x` are firewalled to the DMZ
+and return `000` regardless of the vhost's health.
+
+```bash
+curl -sk --resolve radarr-sp.echoinggreen.net:443:10.77.110.10 \
+  https://radarr-sp.echoinggreen.net/api/v3/system/status   # 401 = vhost healthy, app wants auth
+```
 
 ## Files
 
