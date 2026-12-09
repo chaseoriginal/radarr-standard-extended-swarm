@@ -1,6 +1,6 @@
 services:
   radarr-standard-extended:
-    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls329
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls330
     container_name: radarr-standard-extended-swarm
     environment:
     - PUID=1000
